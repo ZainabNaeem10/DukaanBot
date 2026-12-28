@@ -1,0 +1,41 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Deploys the backend and the AI service from this repo on Render's native runtimes.
+# MongoDB is not part of this file: create a free MongoDB Atlas cluster and set MONGO_URL.
+# Native runtimes run each service from its rootDir inside the full checkout, so the
+# shared catalog/ folder is reachable as ../catalog (no Docker volume needed).
+services:
+  - type: web
+    name: dukaanbot-ai
+    runtime: python
+    plan: free
+    rootDir: ai-service
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: CATALOG_DIR
+        value: ../catalog
+      - key: LLM_PROVIDER
+        value: groq
+      - key: LLM_API_KEY
+        sync: false   # optional: leave empty to run on the rule-based fallback only
+
+  - type: web
+    name: dukaanbot-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install --omit=dev
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: CATALOG_DIR
+        value: ../catalog
+      - key: MONGO_URL
+        sync: false   # MongoDB Atlas connection string, e.g. mongodb+srv://user:pass@cluster/dukaanbot
+      - key: AI_SERVICE_URL
+        sync: false   # the dukaanbot-ai service URL, e.g. https://dukaanbot-ai.onrender.com
